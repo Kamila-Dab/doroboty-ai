@@ -523,6 +523,7 @@ export function JobPage() {
 export function CompanyPage() {
   const { slug } = useParams();
   const { state } = usePrototype();
+  const posthog = usePostHog();
   const company = state.companies.find((x) => x.slug === slug);
   if (!company) return <NotFound />;
   const jobs = publishedJobs(state).filter((x) => x.companyId === company.id);
@@ -560,6 +561,9 @@ export function CompanyPage() {
               href={company.websiteUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() =>
+                posthog?.capture("company_website_clicked", { company_id: company.id })
+              }
             >
               Strona firmy <ArrowUpRight className="size-4" />
             </a>
