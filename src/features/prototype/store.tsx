@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePostHog } from "@posthog/react";
 import { initialState, transition, type Action, type State } from "./model";
 import { parseState, readState, saveState, type StoragePort } from "./storage";
 function browserStorage(): StoragePort | null {
@@ -9,6 +10,7 @@ function browserStorage(): StoragePort | null {
   }
 }
 function useStore() {
+  const posthog = usePostHog();
   const [loaded] = useState(() => readState(browserStorage()));
   const [state, setState] = useState(loaded.state);
   const [issue, setIssue] = useState(loaded.issue);
@@ -26,6 +28,7 @@ function useStore() {
       if (replace) setBlocked(false);
     } catch (e) {
       setIssue((e as Error).message);
+      posthog?.logger?.error("prototype state save failed", { error_name: (e as Error).name });
     }
   }
   function run(action: Action) {
@@ -33,6 +36,11 @@ function useStore() {
       commit(transition(latest.current, action));
       return true;
     } catch (e) {
+      // Error messages can echo user input, so only the action and error types are logged.
+      posthog?.logger?.warn("prototype action rejected", {
+        action_type: action.type,
+        error_name: e instanceof Error ? e.name : "unknown",
+      });
       setError(
         e instanceof Error && e.name !== "ZodError"
           ? e.message
@@ -45,8 +53,10 @@ function useStore() {
     try {
       const next = parseState(raw);
       commit(next, true);
+      posthog?.logger?.info("prototype state imported");
       return true;
     } catch (e) {
+      posthog?.logger?.warn("prototype state import failed", { error_name: (e as Error).name });
       setError((e as Error).message);
       return false;
     }
@@ -63,7 +73,10 @@ function useStore() {
     run,
     importState,
     clearError: () => setError(""),
-    reset: () => commit(initialState(), true),
+    reset: () => {
+      commit(initialState(), true);
+      posthog?.logger?.info("prototype state reset");
+    },
   };
 }
 type Store = ReturnType<typeof useStore>;
