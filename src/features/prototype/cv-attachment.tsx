@@ -1,4 +1,5 @@
 import { FileText } from "lucide-react";
+import { usePostHog } from "@posthog/react";
 import { buttonVariants } from "@/components/ui/button";
 import people from "./data/people.json" with { type: "json" };
 
@@ -21,6 +22,7 @@ export function CvAttachment({
   preview?: boolean;
   contextLabel?: string;
 }) {
+  const posthog = usePostHog();
   const filename = candidateFiles.get(candidateId);
   const source = people.find((person) => person.id === candidateId);
   // An imported custom CV must not be presented as a different prepared PDF.
@@ -59,6 +61,7 @@ export function CvAttachment({
             href={href}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => posthog?.capture("cv_accessed", { method: "open" })}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Otwórz CV (PDF)<span className="sr-only"> w nowej karcie</span>
@@ -66,6 +69,7 @@ export function CvAttachment({
           <a
             href={href}
             download={filename}
+            onClick={() => posthog?.capture("cv_accessed", { method: "download" })}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Pobierz CV (PDF)

@@ -14,6 +14,7 @@ import {
   Settings,
   LayoutDashboard,
 } from "lucide-react";
+import { usePostHog } from "@posthog/react";
 import { BrandMark } from "@/features/public/brand-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { currentPerson } from "./model";
@@ -74,6 +75,19 @@ export function Shell() {
   const [menuAt, setMenuAt] = useState<string | null>(null);
   const main = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
+  const posthog = usePostHog();
+  const trackedPath = useRef<string | null>(null);
+  // Hash routes are invisible to automatic pageviews. The query string is left out on purpose:
+  // it can hold search text typed by the user.
+  useEffect(() => {
+    if (trackedPath.current === pathname) return;
+    trackedPath.current = pathname;
+    const { origin, pathname: base } = window.location;
+    posthog?.capture("$pageview", {
+      $current_url: `${origin}${base}#${pathname}`,
+      $pathname: pathname,
+    });
+  }, [pathname, posthog]);
   useEffect(() => {
     if (lastPath.current !== pathname) {
       clearError();
